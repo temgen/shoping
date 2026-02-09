@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>買い物学習（単品・まとめ買い／グラム単価）</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --bd:#cfd5e2; --shadow:0 2px 10px rgba(0,0,0,.06);
+      --blue:#2f6fed; --blue2:#e9eefc; --blueText:#1b3a7a; --danger:#e53935;
+      --ok:#0f7a2f; --ng:#b42318;
+      --green:#0f7a2f;
+    }
+    *{box-sizing:border-box;}
+    body{font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; margin:0; background:var(--bg);}
+    .wrap{max-width:1200px; margin:0 auto; padding:14px;}
+    h1{font-size:20px; margin:6px 0 10px;}
+    .card{background:var(--card); border-radius:14px; padding:14px; box-shadow:var(--shadow);}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+    label{font-size:14px; color:#333;}
+    select,input,button,textarea{font-size:16px; padding:10px 12px; border-radius:10px; border:1px solid var(--bd); background:#fff;}
+    textarea{width:100%; resize:vertical; min-height:160px; line-height:1.4;}
+    button{border:none; background:var(--blue); color:#fff; cursor:pointer;}
+    button.secondary{background:var(--blue2); color:var(--blueText); border:1px solid #c9d6ff;}
+    button.danger{background:var(--danger);}
+    button:disabled{opacity:.5; cursor:not-allowed;}
+
+    .big{font-size:22px; font-weight:700;}
+    .q{font-size:18px; line-height:1.55;}
+    .hint{color:#334155; font-size:14px; background:#f1f5ff; border:1px solid #d7e0ff; padding:10px 12px; border-radius:12px;}
+    .pill{display:inline-block; padding:6px 10px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:13px; margin-right:6px;}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;}
+    .ok{color:var(--ok); font-weight:800;}
+    .ng{color:var(--ng); font-weight:800;}
+
+    .split{display:flex; gap:12px; align-items:stretch;}
+    .left{flex:7; min-width:0;}
+    .right{flex:3; min-width:280px; display:flex; flex-direction:column; gap:12px;}
+    @media (max-width:900px){ .split{flex-direction:column;} .right{min-width:0;} }
+
+    .grid2{display:grid; grid-template-columns: 1fr 1fr; gap:10px;}
+    @media (max-width:700px){ .grid2{grid-template-columns:1fr;} }
+
+    .ansWrap{display:flex; align-items:stretch; gap:8px; flex-wrap:wrap;}
+    .unitBox{
+      min-width:44px;
+      display:flex; align-items:center; justify-content:center;
+      border:1px solid var(--bd);
+      border-radius:10px;
+      background:#fbfbff;
+      font-weight:700;
+      color:#111827;
+      padding:0 10px;
+    }
+
+    .choiceBtns{display:flex; gap:8px; flex-wrap:wrap;}
+    .choiceBtns button{padding:10px 12px; border-radius:10px; border:none; color:#fff;}
+    .choiceBtns .singleBtn{background:var(--green);}
+    .choiceBtns .bundleBtn{background:var(--blue);}
+
+    .stepTag{
+      display:inline-block;
+      padding:6px 10px;
+      border-radius:999px;
+      background:#fff7ed;
+      border:1px solid #fed7aa;
+      color:#9a3412;
+      font-size:13px;
+      font-weight:800;
+    }
+
+    /* calculator */
+    .calcDisplay{
+      width:100%;
+      font-size:22px;
+      padding:12px;
+      border-radius:12px;
+      border:1px solid var(--bd);
+      background:#fbfbff;
+      text-align:right;
+    }
+    .calcGrid{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:8px;
+      margin-top:10px;
+    }
+    .calcBtn{
+      padding:12px 8px;
+      border-radius:12px;
+      border:1px solid var(--bd);
+      background:#fff;
+      color:#111827;
+      cursor:pointer;
+      font-size:18px;
+      user-select:none;
+    }
+    .calcBtn.op{background:#eef2ff; color:#1f2a5a; border-color:#c9d6ff;}
+    .calcBtn.eq{background:var(--blue); color:#fff; border:none;}
+    .calcBtn.dng{background:#ffe9e9; color:#7a1b1b; border-color:#ffc9c9;}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>買い物学習：単品とまとめ買い／グラム単価（ランダム出題）</h1>
+
+  <!-- ===== Start Screen ===== -->
+  <div id="startScreen" class="card">
+    <div class="big">スタート設定</div>
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>制限時間</label><br>
+        <select id="timeSel">
+          <option value="300" selected>5分</option>
+          <option value="600">10分</option>
+          <option value="0">制限なし</option>
+        </select>
+      </div>
+
+      <div>
+        <label>出題タイプ</label><br>
+        <select id="typeSel">
+          <option value="mix" selected>ミックス（全部）</option>
+
+          <option value="bundle1">単品 vs まとめ買い①（安い方→差額）</option>
+          <option value="bundle2">まとめ買い②（1個あたり何円？）</option>
+
+          <option value="gMake1">グラム単価の求め方（1gあたり）</option>
+          <option value="gMake100">グラム単価の求め方（100gあたり）</option>
+
+          <option value="gSameWeight">グラム単価：同じ量→どれだけ安い？</option>
+          <option value="gSameMoney">グラム単価：同じ値段→どれだけ多い？</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hint" style="margin-top:12px;">
+      ・単品VSまとめ買い①は<strong>2段階</strong>（①安い方を選ぶ → ②差額を入力）<br>
+      ・まとめ買い②は<strong>1個あたり</strong>を計算して入力<br>
+      ・100g単価は「<strong>1g単価→×100</strong>」で求めます
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <button id="startBtn">スタート</button>
+    </div>
+  </div>
+
+  <!-- ===== Quiz Screen ===== -->
+  <div id="quizScreen" style="display:none;">
+    <div class="split">
+      <!-- LEFT -->
+      <div class="left">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <span class="pill">残り時間 <span id="timeLeft" class="mono">--</span></span>
+              <span class="pill">正解 <span id="scoreOk" class="mono">0</span></span>
+              <span class="pill">問題 <span id="scoreAll" class="mono">0</span></span>
+            </div>
+            <button id="resetBtn" class="secondary">リセット（スタート画面へ）</button>
+          </div>
+
+          <div style="margin-top:10px" class="hint" id="hintBox">
+            ヒント：問題が出ると、ここに「解き方」が出ます。
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="row" style="justify-content:space-between;">
+            <div class="pill" id="qTypePill">--</div>
+            <div class="stepTag" id="stepTag">--</div>
+          </div>
+
+          <div id="question" class="q" style="margin-top:10px;">問題がここに表示されます。</div>
+
+          <div class="grid2" style="margin-top:12px;">
+            <div>
+              <label>あなたの答え</label><br>
+              <div class="ansWrap">
+                <!-- numeric -->
+                <input id="ans" inputmode="numeric" pattern="[0-9]*" placeholder="例：20" style="flex:1; min-width:180px;" />
+                <div id="ansUnit" class="unitBox">--</div>
+
+                <!-- choice -->
+                <div id="choiceBtns" class="choiceBtns" style="display:none;">
+                  <button type="button" id="btnSingle" class="singleBtn">単品の方が安い</button>
+                  <button type="button" id="btnBundle" class="bundleBtn">まとめ買いの方が安い</button>
+                </div>
+              </div>
+
+              <div style="margin-top:8px; color:#4b5563; font-size:14px;" id="inputNote">
+                ※数字は「数字だけ」で入力（円・g は書かない）
+              </div>
+            </div>
+
+            <div>
+              <label>判定</label><br>
+              <div id="judge" class="big">--</div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <button id="checkBtn" disabled>答え合わせ</button>
+            <div style="color:#4b5563; font-size:14px;">
+              正解：<span id="correct" class="mono">--</span> <span id="correctUnit" class="mono"></span>
+            </div>
+          </div>
+
+          <div style="margin-top:10px; color:#4b5563; font-size:14px;">
+            <div id="explain">解説：--</div>
+          </div>
+
+          <div class="row" style="margin-top:12px;">
+            <button id="nextBtn" class="secondary" disabled>次の問題</button>
+            <button id="finishBtn" class="danger" disabled>終了して結果</button>
+          </div>
+        </div>
+
+        <div class="card" id="resultCard" style="display:none; margin-top:12px;">
+          <div class="big">結果</div>
+          <div style="margin-top:8px;">
+            正解数：<span id="rOk" class="mono"></span> ／ 問題数：<span id="rAll" class="mono"></span><br>
+            正答率：<span id="rRate" class="mono"></span>
+          </div>
+          <div style="margin-top:8px; color:#4b5563; font-size:14px;">
+            リセットでスタート画面に戻ります。
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="right">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div class="big" style="font-size:18px;">メモ</div>
+            <button id="memoClear" class="secondary" type="button" style="padding:8px 10px;">メモ消去</button>
+          </div>
+          <textarea id="memo" placeholder="ここに計算の途中を書けます（例：300÷2.5=120 など）"></textarea>
+          <div style="margin-top:8px; color:#4b5563; font-size:14px;">※このメモはブラウザを閉じると消えます。</div>
+        </div>
+
+        <div class="card">
+          <div class="big" style="font-size:18px;">電卓</div>
+          <div id="calcDisplay" class="calcDisplay mono">0</div>
+          <div class="calcGrid" aria-label="calculator">
+            <button class="calcBtn dng" data-act="clear">C</button>
+            <button class="calcBtn dng" data-act="back">←</button>
+            <button class="calcBtn op" data-op="/">÷</button>
+            <button class="calcBtn op" data-op="*">×</button>
+
+            <button class="calcBtn" data-num="7">7</button>
+            <button class="calcBtn" data-num="8">8</button>
+            <button class="calcBtn" data-num="9">9</button>
+            <button class="calcBtn op" data-op="-">−</button>
+
+            <button class="calcBtn" data-num="4">4</button>
+            <button class="calcBtn" data-num="5">5</button>
+            <button class="calcBtn" data-num="6">6</button>
+            <button class="calcBtn op" data-op="+">＋</button>
+
+            <button class="calcBtn" data-num="1">1</button>
+            <button class="calcBtn" data-num="2">2</button>
+            <button class="calcBtn" data-num="3">3</button>
+            <button class="calcBtn eq" data-act="eq">＝</button>
+
+            <button class="calcBtn" data-num="0" style="grid-column: span 2;">0</button>
+            <button class="calcBtn" data-act="dot">.</button>
+            <button class="calcBtn secondary" id="toMemo" type="button" style="border:1px solid #c9d6ff;">→メモ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // screens
+  const startScreen = $("startScreen");
+  const quizScreen  = $("quizScreen");
+
+  // start settings
+  const timeSel = $("timeSel");
+  const typeSel = $("typeSel");
+  const startBtn = $("startBtn");
+
+  // quiz controls
+  const resetBtn  = $("resetBtn");
+  const nextBtn   = $("nextBtn");
+  const finishBtn = $("finishBtn");
+  const checkBtn  = $("checkBtn");
+
+  const timeLeft = $("timeLeft");
+  const scoreOk  = $("scoreOk");
+  const scoreAll = $("scoreAll");
+
+  const hintBox  = $("hintBox");
+  const qTypePill = $("qTypePill");
+  const stepTag  = $("stepTag");
+  const question  = $("question");
+
+  const ans       = $("ans");
+  const ansUnit   = $("ansUnit");
+  const choiceBtns = $("choiceBtns");
+  const btnSingle = $("btnSingle");
+  const btnBundle = $("btnBundle");
+  const inputNote = $("inputNote");
+
+  const judge     = $("judge");
+  const correct   = $("correct");
+  const correctUnit = $("correctUnit");
+  const explain   = $("explain");
+
+  const resultCard = $("resultCard");
+  const rOk   = $("rOk");
+  const rAll  = $("rAll");
+  const rRate = $("rRate");
+
+  // memo/calc
+  const memo = $("memo");
+  const memoClear = $("memoClear");
+  const calcDisplay = $("calcDisplay");
+  const toMemo = $("toMemo");
+
+  // timer/state
+  let timer = null;
+  let endAt = null;
+  let running = false;
+
+  // settings
+  let selectedMode = "mix";
+  let selectedSec  = 300;
+
+  // scoring
+  let ok = 0;
+  let all = 0;
+
+  // current question
+  // kind: "bundle1" (2-step), "number" (1-step numeric)
+  let current = null;
+  let stage = "done"; // "choose","diff","answer","done"
+  let chosen = null;
+  let answered = false;
+
+  function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+  function pick(arr){ return arr[randInt(0,arr.length-1)]; }
+  function clamp(n,min,max){ return Math.max(min, Math.min(max,n)); }
+  function gcd(a,b){ while(b){ [a,b]=[b,a%b]; } return a; }
+  function lcm(a,b){ return (a/gcd(a,b))*b; }
+
+  function showStart(){ startScreen.style.display=""; quizScreen.style.display="none"; }
+  function showQuiz(){ startScreen.style.display="none"; quizScreen.style.display=""; }
+
+  function setHint(html){ hintBox.innerHTML = html ? ("ヒント：<br>" + html) : "ヒント：--"; }
+  function updateScore(){ scoreOk.textContent=String(ok); scoreAll.textContent=String(all); }
+
+  function clearJudge(){
+    judge.textContent="--"; judge.className="big";
+    correct.textContent="--"; correctUnit.textContent="";
+    explain.textContent="解説：--";
+  }
+
+  function setChoiceOnlyUI(){
+    choiceBtns.style.display="flex";
+    ans.style.display="none"; ansUnit.style.display="none";
+    checkBtn.disabled=true;
+    inputNote.textContent="① 安い方をボタンで選ぶ → ② 差額を入力します";
+  }
+  function setDiffUI(){
+    choiceBtns.style.display="flex";
+    ans.style.display=""; ansUnit.style.display="";
+    ansUnit.textContent="円";
+    ans.value=""; ans.disabled=false;
+    checkBtn.disabled=false;
+    inputNote.textContent="② いくら安い？（差額）を数字だけで入力（円は書かない）";
+    ans.focus();
+  }
+  function setNumberUI(unit){
+    choiceBtns.style.display="none";
+    ans.style.display=""; ansUnit.style.display="";
+    ansUnit.textContent=unit||"--";
+    ans.value=""; ans.disabled=false;
+    checkBtn.disabled=false;
+    inputNote.textContent="数字だけで入力（円・g は書かない）";
+    ans.focus();
+  }
+
+  function tick(){
+    if(!endAt) return;
+    const ms = endAt - Date.now();
+    const s = Math.ceil(ms/1000);
+    timeLeft.textContent = String(clamp(s,0,99999));
+    if(ms<=0) finish();
+  }
+
+  function startGame(){
+    selectedMode = typeSel.value;
+    selectedSec  = parseInt(timeSel.value,10);
+
+    running=true;
+    ok=0; all=0;
+    updateScore();
+    clearJudge();
+    resultCard.style.display="none";
+    nextBtn.disabled=false;
+    finishBtn.disabled=false;
+
+    if(timer){ clearInterval(timer); timer=null; }
+    endAt=null;
+    if(selectedSec>0){
+      endAt = Date.now() + selectedSec*1000;
+      tick();
+      timer = setInterval(tick, 200);
+    }else{
+      timeLeft.textContent="∞";
+    }
+
+    showQuiz();
+    newQuestion();
+  }
+
+  function resetToStart(){
+    running=false;
+    if(timer){ clearInterval(timer); timer=null; }
+    endAt=null;
+
+    current=null;
+    stage="done";
+    chosen=null;
+    answered=false;
+
+    ok=0; all=0;
+    timeLeft.textContent="--";
+    updateScore();
+    clearJudge();
+
+    qTypePill.textContent="--";
+    stepTag.textContent="--";
+    question.textContent="問題がここに表示されます。";
+    setHint("問題が出ると、ここに「解き方」が出ます。");
+
+    ans.value="";
+    ans.disabled=true;
+    ans.style.display="";
+    ansUnit.style.display="";
+    ansUnit.textContent="--";
+    choiceBtns.style.display="none";
+    checkBtn.disabled=true;
+    nextBtn.disabled=true;
+    finishBtn.disabled=true;
+
+    resultCard.style.display="none";
+    memo.value="";
+
+    showStart();
+  }
+
+  function finish(){
+    if(!running) return;
+    running=false;
+    if(timer){ clearInterval(timer); timer=null; }
+    endAt=null;
+
+    resultCard.style.display="block";
+    rOk.textContent=String(ok);
+    rAll.textContent=String(all);
+    const rate = (all===0) ? 0 : Math.round((ok/all)*100);
+    rRate.textContent=String(rate)+"%";
+
+    ans.disabled=true;
+    checkBtn.disabled=true;
+    nextBtn.disabled=true;
+    finishBtn.disabled=true;
+    choiceBtns.style.pointerEvents="none";
+
+    stepTag.textContent="終了";
+    setHint("終了しました。リセットでスタート画面に戻ります。");
+  }
+
+  function pickType(){
+    if(selectedMode!=="mix") return selectedMode;
+    return pick(["bundle1","bundle2","gMake1","gMake100","gSameWeight","gSameMoney"]);
+  }
+
+  function newQuestion(){
+    if(!running) return;
+
+    clearJudge();
+    answered=false;
+    chosen=null;
+    choiceBtns.style.pointerEvents="auto";
+
+    const t = pickType();
+
+    if(t==="bundle1") current = makeBundle1();
+    if(t==="bundle2") current = makeBundle2_perItem(); // ★変更
+    if(t==="gMake1") current = makeGramMake1();
+    if(t==="gMake100") current = makeGramMake100_via1g(); // ★変更
+    if(t==="gSameWeight") current = makeGramSameWeight();
+    if(t==="gSameMoney") current = makeGramSameMoney_via1g(); // ★変更
+
+    qTypePill.textContent=current.label;
+    question.innerHTML=current.prompt;
+
+    if(current.kind==="bundle1"){
+      stage="choose";
+      stepTag.textContent="① 安い方を選ぶ";
+      setHint(current.hintChoice);
+      setChoiceOnlyUI();
+      ans.disabled=true;
+      return;
+    }
+
+    // number
+    stage="answer";
+    stepTag.textContent="答えを入力";
+    setHint(current.hint);
+    setNumberUI(current.unit);
+  }
+
+  // ===== ① 単品 vs まとめ買い（安い方→差額） =====
+  function makeBundle1(){
+    const item = pick(["ジュース","おかし","ヨーグルト","プリン","ティッシュ","ペン","ノート","せっけん"]);
+    const single = randInt(80,240);
+    const n = randInt(2,6);
+    const singleTotal = single*n;
+
+    // 25% 単品が安い
+    const singleWins = (Math.random()<0.25);
+    let bundleTotal;
+    if(singleWins){
+      bundleTotal = singleTotal + randInt(5, Math.min(80, Math.floor(singleTotal*0.2)));
+    }else{
+      bundleTotal = singleTotal - randInt(5, Math.min(120, Math.floor(singleTotal*0.25)));
+    }
+
+    const cheaper = (singleTotal < bundleTotal) ? "single" : "bundle";
+    const diff = Math.abs(singleTotal - bundleTotal);
+
+    return {
+      kind:"bundle1",
+      label:"単品 vs まとめ買い①（安い方→差額）",
+      prompt: `
+        <div>【${item}】</div>
+        <div>単品：<span class="mono">${single}</span>円</div>
+        <div>まとめ買い：<span class="mono">${n}</span>個で <span class="mono">${bundleTotal}</span>円</div>
+        <div style="margin-top:8px;">
+          <b>① どちらが安い？</b>（ボタン）<br>
+          <b>② いくら安い？</b>（差額を入力）
+        </div>
+      `,
+      correctChoice: cheaper,
+      correctDiff: diff,
+      hintChoice:
+        `まず単品の合計：<span class="mono">${single}×${n}</span><br>`+
+        `まとめ買い合計：<span class="mono">${bundleTotal}</span>円 と比べる。<br>`+
+        `小さい方（安い方）をボタンで選ぶ！`,
+      hintDiff:
+        `差額は <span class="mono">大きい方−小さい方</span>。<br>`+
+        `単品合計とまとめ買い合計を引き算！`,
+      explanationFinal:
+        `単品合計は ${single}×${n}=${singleTotal}円。まとめ買い合計は ${bundleTotal}円。`+
+        `安いのは「${cheaper==="single" ? "単品" : "まとめ買い"}」。差額は ${diff}円。`
+    };
+  }
+
+  // ===== ② まとめ買い（1個あたり） =====
+  // ★比較なし。「n個で合計いくら」→「1個あたり何円？」
+  function makeBundle2_perItem(){
+    const item = pick(["ジュース","おかし","ヨーグルト","プリン","ティッシュ","ペン","ノート","せっけん"]);
+    const n = randInt(2,8);
+    const per = randInt(80,300); // 1個あたり
+    const total = per*n;
+
+    return {
+      kind:"number",
+      label:"まとめ買い②（1個あたり何円？）",
+      unit:"円",
+      answer: per,
+      prompt: `
+        <div>【${item}】</div>
+        <div>まとめ買い：<span class="mono">${n}</span>個で <span class="mono">${total}</span>円</div>
+        <div style="margin-top:8px;"><b>1個あたり</b>は何円？</div>
+      `,
+      hint:
+        `「1個あたり」＝ <span class="mono">合計 ÷ 個数</span><br>`+
+        `つまり <span class="mono">${total}÷${n}</span>`,
+      explanation: `1個あたりは ${total} ÷ ${n} = ${per}円。`
+    };
+  }
+
+  // ===== グラム単価：1g =====
+  function makeGramMake1(){
+    const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー","ベーコン"]);
+    const w = pick([100,120,150,200,250,300,400,500]);
+    const unit1 = randInt(1,6);
+    const price = w*unit1;
+
+    return {
+      kind:"number",
+      label:"グラム単価の求め方（1gあたり）",
+      unit:"円",
+      answer: unit1,
+      prompt: `
+        <div>【${food}】</div>
+        <div>ねだん：<span class="mono">${price}</span>円</div>
+        <div>重さ：<span class="mono">${w}</span>g</div>
+        <div style="margin-top:8px;"><b>1gあたり</b>は何円？</div>
+      `,
+      hint:
+        `「1gあたり」＝ <span class="mono">ねだん ÷ 重さ</span><br>`+
+        `つまり <span class="mono">${price}÷${w}</span>`,
+      explanation: `1g単価は ${price} ÷ ${w} = ${unit1}円。`
+    };
+  }
+
+  // ===== グラム単価：100g（1g単価→×100） =====
+  function makeGramMake100_via1g(){
+    const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー","ベーコン"]);
+    const w = pick([100,120,150,200,250,300,400,500]);
+    const unit1 = randInt(1,6);      // 1g単価（整数）
+    const price = w*unit1;
+    const unit100 = unit1*100;
+
+    return {
+      kind:"number",
+      label:"グラム単価の求め方（100gあたり）",
+      unit:"円",
+      answer: unit100,
+      prompt: `
+        <div>【${food}】</div>
+        <div>ねだん：<span class="mono">${price}</span>円</div>
+        <div>重さ：<span class="mono">${w}</span>g</div>
+        <div style="margin-top:8px;"><b>100gあたり</b>は何円？</div>
+      `,
+      hint:
+        `① まず1g単価：<span class="mono">${price}÷${w}</span><br>`+
+        `② つぎに100g単価：<span class="mono">(1g単価)×100</span>`,
+      explanation:
+        `1g単価は ${price} ÷ ${w} = ${unit1}円。`+
+        `100g単価は ${unit1}×100=${unit100}円。`
+    };
+  }
+
+  // ===== 同じ量→安い（整数化のため 100g単価は1g単価×100で作成） =====
+  function makeGramSameWeight(){
+    const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー"]);
+    const w = pick([200, 300, 400, 500]); // 割り切れ重視
+    const unit1A = randInt(2,6);
+    let unit1B = randInt(2,6);
+    while(unit1B===unit1A) unit1B = randInt(2,6);
+
+    // Aを安く
+    const cheap1 = Math.min(unit1A, unit1B);
+    const exp1   = Math.max(unit1A, unit1B);
+
+    const cheap100 = cheap1*100;
+    const exp100   = exp1*100;
+
+    const priceCheap = w*cheap1;
+    const priceExp   = w*exp1;
+    const diff = priceExp - priceCheap;
+
+    return {
+      kind:"number",
+      label:"グラム単価：同じ量→どれだけ安い？",
+      unit:"円",
+      answer: diff,
+      prompt: `
+        <div>【${food}】</div>
+        <div>A：100gあたり <span class="mono">${cheap100}</span>円（安い）</div>
+        <div>B：100gあたり <span class="mono">${exp100}</span>円（高い）</div>
+        <div style="margin-top:8px;">同じ <span class="mono">${w}</span>g を買うと、安い方は高い方より <b>何円安い</b>？（差だけ）</div>
+      `,
+      hint:
+        `① まず1g単価にする：<span class="mono">100g単価 ÷ 100</span><br>`+
+        `② それぞれの値段：<span class="mono">(1g単価)×${w}</span><br>`+
+        `③ 差：<span class="mono">高い方−安い方</span>`,
+      explanation:
+        `Aの1g単価は ${cheap100}÷100=${cheap1}円、Bは ${exp100}÷100=${exp1}円。`+
+        `Aの値段は ${cheap1}×${w}=${priceCheap}円、Bは ${exp1}×${w}=${priceExp}円。差は ${diff}円。`
+    };
+  }
+
+  // ===== 同じ値段→どれだけ多い（値段÷1g単価） =====
+  function makeGramSameMoney_via1g(){
+    const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー"]);
+
+    // 1g単価を整数に固定（2〜6円）
+    const cheap1 = randInt(2,6);
+    let exp1 = randInt(2,6);
+    while(exp1===cheap1) exp1 = randInt(2,6);
+    const unit1Cheap = Math.min(cheap1, exp1);
+    const unit1Exp   = Math.max(cheap1, exp1);
+
+    const cheap100 = unit1Cheap*100;
+    const exp100   = unit1Exp*100;
+
+    // 値段は両方で割り切れるように LCM の倍数
+    const base = lcm(unit1Cheap, unit1Exp);
+    const P = randInt(20,60) * base; // 円
+
+    const gCheap = P / unit1Cheap;
+    const gExp   = P / unit1Exp;
+    const diff   = gCheap - gExp; // 安い方が多い
+
+    return {
+      kind:"number",
+      label:"グラム単価：同じ値段→どれだけ多い？",
+      unit:"g",
+      answer: diff,
+      prompt: `
+        <div>【${food}】</div>
+        <div>A：100gあたり <span class="mono">${cheap100}</span>円（安い）</div>
+        <div>B：100gあたり <span class="mono">${exp100}</span>円（高い）</div>
+        <div style="margin-top:8px;">
+          同じ <span class="mono">${P}</span>円で買うと、安い方は高い方より <b>何g多い</b>？（差だけ）
+        </div>
+      `,
+      hint:
+        `① まず1g単価：<span class="mono">100g単価 ÷ 100</span><br>`+
+        `② 量(g)＝<span class="mono">値段 ÷ 1g単価</span><br>`+
+        `③ AとBの量を出して、<span class="mono">多い方−少ない方</span>`,
+      explanation:
+        `Aの1g単価は ${cheap100}÷100=${unit1Cheap}円、Bは ${exp100}÷100=${unit1Exp}円。`+
+        `Aの量は ${P}÷${unit1Cheap}=${gCheap}g、Bの量は ${P}÷${unit1Exp}=${gExp}g。差は ${diff}g。`
+    };
+  }
+
+  // ===== Answer flow =====
+  function onChoose(choice){
+    if(!running || !current || current.kind!=="bundle1") return;
+    if(stage!=="choose") return;
+
+    chosen = choice;
+    stage = "diff";
+    stepTag.textContent = "② 差額を入力";
+    setHint(current.hintDiff);
+
+    choiceBtns.style.pointerEvents="none"; // 押し直し防止
+    setDiffUI();
+
+    clearJudge();
+  }
+
+  function checkAnswer(){
+    if(!running || !current || answered) return;
+
+    // bundle1 2-step: stage must be diff
+    if(current.kind==="bundle1"){
+      if(stage!=="diff") return;
+
+      const v = parseInt(ans.value,10);
+      all++;
+
+      if(Number.isNaN(v)){
+        judge.textContent="数字を入れてね";
+        judge.className="big ng";
+        updateScore();
+        return;
+      }
+
+      const choiceOk = (chosen === current.correctChoice);
+      const diffOk   = (v === current.correctDiff);
+      const okNow = choiceOk && diffOk;
+
+      if(okNow){
+        ok++;
+        judge.textContent="正解！";
+        judge.className="big ok";
+      }else{
+        judge.textContent="まちがい";
+        judge.className="big ng";
+      }
+      updateScore();
+
+      correct.textContent = `安いのは「${current.correctChoice==="single" ? "単品" : "まとめ買い"}」、差額 ${current.correctDiff}`;
+      correctUnit.textContent = "円";
+      explain.textContent = "解説：" + current.explanationFinal;
+
+      answered=true;
+      stage="done";
+      nextBtn.disabled=false;
+      return;
+    }
+
+    // number 1-step
+    const v = parseInt(ans.value,10);
+    all++;
+
+    if(Number.isNaN(v)){
+      judge.textContent="数字を入れてね";
+      judge.className="big ng";
+      updateScore();
+      return;
+    }
+
+    const okNow = (v === current.answer);
+    if(okNow){
+      ok++;
+      judge.textContent="正解！";
+      judge.className="big ok";
+    }else{
+      judge.textContent="まちがい";
+      judge.className="big ng";
+    }
+    updateScore();
+
+    correct.textContent = String(current.answer);
+    correctUnit.textContent = current.unit;
+    explain.textContent = "解説：" + current.explanation;
+
+    answered=true;
+    stage="done";
+    nextBtn.disabled=false;
+  }
+
+  function nextQuestion(){
+    if(!running) return;
+    if(!answered) return; // 「答え合わせしてから次へ」
+    newQuestion();
+  }
+
+  // ===== events =====
+  startBtn.addEventListener("click", startGame);
+  resetBtn.addEventListener("click", resetToStart);
+
+  nextBtn.addEventListener("click", nextQuestion);
+  finishBtn.addEventListener("click", finish);
+
+  btnSingle.addEventListener("click", () => onChoose("single"));
+  btnBundle.addEventListener("click", () => onChoose("bundle"));
+
+  checkBtn.addEventListener("click", checkAnswer);
+  ans.addEventListener("keydown", (e) => { if(e.key==="Enter") checkAnswer(); });
+
+  memoClear.addEventListener("click", () => { memo.value=""; memo.focus(); });
+
+  // ===== calculator =====
+  let expr = "0";
+  let lastWasEq = false;
+
+  function setDisp(s){ calcDisplay.textContent = s; }
+  function normalizeExprForShow(s){
+    return s.replace(/\*/g,"×").replace(/\//g,"÷").replace(/\-/g,"−").replace(/\+/g,"＋");
+  }
+  function show(){ setDisp(normalizeExprForShow(expr)); }
+
+  function safeEval(raw){
+    if(!/^[0-9+\-*/().\s]+$/.test(raw)) return null;
+    try{
+      const val = Function("return (" + raw + ")")();
+      if(typeof val !== "number" || !isFinite(val)) return null;
+      return val;
+    }catch{ return null; }
+  }
+
+  function pressNum(n){
+    if(lastWasEq){ expr="0"; lastWasEq=false; }
+    if(expr==="0") expr=String(n);
+    else expr+=String(n);
+    show();
+  }
+  function pressDot(){
+    if(lastWasEq){ expr="0"; lastWasEq=false; }
+    const parts = expr.split(/[\+\-\*\/]/);
+    const last = parts[parts.length-1];
+    if(last.includes(".")) return;
+    expr += (last==="" ? "0." : ".");
+    show();
+  }
+  function pressOp(op){
+    if(lastWasEq){ lastWasEq=false; }
+    if(/[+\-*/]$/.test(expr)) expr = expr.slice(0,-1) + op;
+    else expr += op;
+    show();
+  }
+  function pressClear(){ expr="0"; lastWasEq=false; show(); }
+  function pressBack(){
+    if(lastWasEq){ expr="0"; lastWasEq=false; show(); return; }
+    if(expr.length<=1){ expr="0"; show(); return; }
+    expr = expr.slice(0,-1);
+    if(expr==="" || expr==="-" ) expr="0";
+    show();
+  }
+  function pressEq(){
+    const val = safeEval(expr);
+    if(val===null){ setDisp("エラー"); lastWasEq=true; return; }
+    const rounded = Math.round(val*1000000)/1000000;
+    expr = String(rounded);
+    lastWasEq=true;
+    setDisp(expr);
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".calcBtn");
+    if(!btn) return;
+
+    const n = btn.getAttribute("data-num");
+    const op = btn.getAttribute("data-op");
+    const act = btn.getAttribute("data-act");
+
+    if(n!==null) pressNum(n);
+    else if(op) pressOp(op);
+    else if(act==="dot") pressDot();
+    else if(act==="clear") pressClear();
+    else if(act==="back") pressBack();
+    else if(act==="eq") pressEq();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toLowerCase() : "";
+    if(tag==="input" || tag==="textarea" || startScreen.style.display!=="none") return;
+
+    if(e.key>="0" && e.key<="9") pressNum(e.key);
+    else if(e.key===".") pressDot();
+    else if(e.key==="+" ) pressOp("+");
+    else if(e.key==="-" ) pressOp("-");
+    else if(e.key==="*" ) pressOp("*");
+    else if(e.key==="/" ) pressOp("/");
+    else if(e.key==="Enter" || e.key==="=") pressEq();
+    else if(e.key==="Backspace") pressBack();
+    else if(e.key==="Escape") pressClear();
+  });
+
+  toMemo.addEventListener("click", () => {
+    const line = calcDisplay.textContent;
+    memo.value += (memo.value.trim() ? "\n" : "") + line;
+    memo.focus();
+  });
+
+  // init
+  show();
+  resetToStart();
+})();
+</script>
+</body>
+</html>
