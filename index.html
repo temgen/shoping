@@ -53,7 +53,7 @@
       padding:0 10px;
     }
 
-    .choiceBtns{display:flex; gap:8px; flex-wrap:wrap;}
+    .choiceBtns{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
     .choiceBtns button{padding:10px 12px; border-radius:10px; border:none; color:#fff;}
     .choiceBtns .singleBtn{background:var(--green);}
     .choiceBtns .bundleBtn{background:var(--blue);}
@@ -68,6 +68,18 @@
       font-size:13px;
       font-weight:800;
     }
+
+    .subQuestion{
+      margin-top:10px;
+      padding:10px 12px;
+      border:1px dashed #cbd5e1;
+      border-radius:12px;
+      background:#f8fafc;
+      color:#0f172a;
+      font-size:16px;
+      font-weight:700;
+    }
+    .subQuestion small{font-weight:600; color:#475569;}
 
     /* calculator */
     .calcDisplay{
@@ -136,8 +148,7 @@
 
     <div class="hint" style="margin-top:12px;">
       ・単品VSまとめ買い①は<strong>2段階</strong>（①安い方を選ぶ → ②差額を入力）<br>
-      ・まとめ買い②は<strong>1個あたり</strong>を計算して入力<br>
-      ・100g単価は「<strong>1g単価→×100</strong>」で求めます
+      ・①で選んだらボタンは消えて、②の入力欄が出ます
     </div>
 
     <div class="row" style="margin-top:12px;">
@@ -173,19 +184,25 @@
 
           <div id="question" class="q" style="margin-top:10px;">問題がここに表示されます。</div>
 
+          <!-- ★ bundle1 のときだけ使う「②いくら安い？」表示エリア -->
+          <div id="subQuestionArea" class="subQuestion" style="display:none;">
+            ② いくら安い？ <small>（差額を入力）</small>
+          </div>
+
           <div class="grid2" style="margin-top:12px;">
             <div>
               <label>あなたの答え</label><br>
-              <div class="ansWrap">
-                <!-- numeric -->
+
+              <!-- ① 選択ボタン（bundle1のstage=choose で表示） -->
+              <div id="choiceBtns" class="choiceBtns" style="display:none;">
+                <button type="button" id="btnSingle" class="singleBtn">単品の方が安い</button>
+                <button type="button" id="btnBundle" class="bundleBtn">まとめ買いの方が安い</button>
+              </div>
+
+              <!-- ②/通常：数値入力 -->
+              <div id="numberArea" class="ansWrap">
                 <input id="ans" inputmode="numeric" pattern="[0-9]*" placeholder="例：20" style="flex:1; min-width:180px;" />
                 <div id="ansUnit" class="unitBox">--</div>
-
-                <!-- choice -->
-                <div id="choiceBtns" class="choiceBtns" style="display:none;">
-                  <button type="button" id="btnSingle" class="singleBtn">単品の方が安い</button>
-                  <button type="button" id="btnBundle" class="bundleBtn">まとめ買いの方が安い</button>
-                </div>
               </div>
 
               <div style="margin-top:8px; color:#4b5563; font-size:14px;" id="inputNote">
@@ -301,11 +318,14 @@
   const stepTag  = $("stepTag");
   const question  = $("question");
 
-  const ans       = $("ans");
-  const ansUnit   = $("ansUnit");
+  const subQuestionArea = $("subQuestionArea"); // ★②の見出し
   const choiceBtns = $("choiceBtns");
   const btnSingle = $("btnSingle");
   const btnBundle = $("btnBundle");
+
+  const numberArea = $("numberArea");
+  const ans       = $("ans");
+  const ansUnit   = $("ansUnit");
   const inputNote = $("inputNote");
 
   const judge     = $("judge");
@@ -362,24 +382,39 @@
     explain.textContent="解説：--";
   }
 
-  function setChoiceOnlyUI(){
-    choiceBtns.style.display="flex";
-    ans.style.display="none"; ansUnit.style.display="none";
-    checkBtn.disabled=true;
-    inputNote.textContent="① 安い方をボタンで選ぶ → ② 差額を入力します";
+  function hideSubQ(){
+    subQuestionArea.style.display="none";
   }
-  function setDiffUI(){
+  function showSubQ(){
+    subQuestionArea.style.display="";
+  }
+
+  // ★ bundle1 stage=choose：ボタンだけ表示、入力欄は隠す
+  function setBundleChooseUI(){
     choiceBtns.style.display="flex";
-    ans.style.display=""; ansUnit.style.display="";
+    numberArea.style.display="none";
+    hideSubQ();
+    checkBtn.disabled=true;
+    inputNote.textContent="① 安い方をボタンで選んでください";
+  }
+
+  // ★ bundle1 stage=diff：ボタンを消して、②見出しの下に入力欄を表示
+  function setBundleDiffUI(){
+    choiceBtns.style.display="none";          // ←ボタン消す（要求）
+    numberArea.style.display="flex";          // 入力欄を表示
+    showSubQ();                               // 「②いくら安い？」を表示
     ansUnit.textContent="円";
     ans.value=""; ans.disabled=false;
     checkBtn.disabled=false;
-    inputNote.textContent="② いくら安い？（差額）を数字だけで入力（円は書かない）";
+    inputNote.textContent="② 差額を数字だけで入力（円は書かない）";
     ans.focus();
   }
+
+  // 通常の数値問題：入力欄を通常位置で表示、②見出しは出さない
   function setNumberUI(unit){
     choiceBtns.style.display="none";
-    ans.style.display=""; ansUnit.style.display="";
+    numberArea.style.display="flex";
+    hideSubQ();
     ansUnit.textContent=unit||"--";
     ans.value=""; ans.disabled=false;
     checkBtn.disabled=false;
@@ -443,10 +478,12 @@
 
     ans.value="";
     ans.disabled=true;
-    ans.style.display="";
-    ansUnit.style.display="";
-    ansUnit.textContent="--";
+
     choiceBtns.style.display="none";
+    numberArea.style.display="flex";
+    ansUnit.textContent="--";
+    hideSubQ();
+
     checkBtn.disabled=true;
     nextBtn.disabled=true;
     finishBtn.disabled=true;
@@ -473,7 +510,6 @@
     checkBtn.disabled=true;
     nextBtn.disabled=true;
     finishBtn.disabled=true;
-    choiceBtns.style.pointerEvents="none";
 
     stepTag.textContent="終了";
     setHint("終了しました。リセットでスタート画面に戻ります。");
@@ -490,16 +526,15 @@
     clearJudge();
     answered=false;
     chosen=null;
-    choiceBtns.style.pointerEvents="auto";
 
     const t = pickType();
 
     if(t==="bundle1") current = makeBundle1();
-    if(t==="bundle2") current = makeBundle2_perItem(); // ★変更
+    if(t==="bundle2") current = makeBundle2_perItem();
     if(t==="gMake1") current = makeGramMake1();
-    if(t==="gMake100") current = makeGramMake100_via1g(); // ★変更
+    if(t==="gMake100") current = makeGramMake100_via1g();
     if(t==="gSameWeight") current = makeGramSameWeight();
-    if(t==="gSameMoney") current = makeGramSameMoney_via1g(); // ★変更
+    if(t==="gSameMoney") current = makeGramSameMoney_via1g();
 
     qTypePill.textContent=current.label;
     question.innerHTML=current.prompt;
@@ -508,19 +543,19 @@
       stage="choose";
       stepTag.textContent="① 安い方を選ぶ";
       setHint(current.hintChoice);
-      setChoiceOnlyUI();
+      setBundleChooseUI();
       ans.disabled=true;
+      checkBtn.disabled=true;
       return;
     }
 
-    // number
     stage="answer";
     stepTag.textContent="答えを入力";
     setHint(current.hint);
     setNumberUI(current.unit);
   }
 
-  // ===== ① 単品 vs まとめ買い（安い方→差額） =====
+  // ===== bundle1 =====
   function makeBundle1(){
     const item = pick(["ジュース","おかし","ヨーグルト","プリン","ティッシュ","ペン","ノート","せっけん"]);
     const single = randInt(80,240);
@@ -566,12 +601,26 @@
     };
   }
 
-  // ===== ② まとめ買い（1個あたり） =====
-  // ★比較なし。「n個で合計いくら」→「1個あたり何円？」
+  function onChoose(choice){
+    if(!running || !current || current.kind!=="bundle1") return;
+    if(stage!=="choose") return;
+
+    chosen = choice;
+    stage = "diff";
+
+    stepTag.textContent = "② 差額を入力";
+    setHint(current.hintDiff);
+
+    // ★ここでボタンを消して、②入力欄を「②の下」に出す
+    setBundleDiffUI();
+    clearJudge();
+  }
+
+  // ===== bundle2 (per item) =====
   function makeBundle2_perItem(){
     const item = pick(["ジュース","おかし","ヨーグルト","プリン","ティッシュ","ペン","ノート","せっけん"]);
     const n = randInt(2,8);
-    const per = randInt(80,300); // 1個あたり
+    const per = randInt(80,300);
     const total = per*n;
 
     return {
@@ -591,7 +640,7 @@
     };
   }
 
-  // ===== グラム単価：1g =====
+  // ===== grams =====
   function makeGramMake1(){
     const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー","ベーコン"]);
     const w = pick([100,120,150,200,250,300,400,500]);
@@ -616,11 +665,10 @@
     };
   }
 
-  // ===== グラム単価：100g（1g単価→×100） =====
   function makeGramMake100_via1g(){
     const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー","ベーコン"]);
     const w = pick([100,120,150,200,250,300,400,500]);
-    const unit1 = randInt(1,6);      // 1g単価（整数）
+    const unit1 = randInt(1,6);
     const price = w*unit1;
     const unit100 = unit1*100;
 
@@ -644,15 +692,13 @@
     };
   }
 
-  // ===== 同じ量→安い（整数化のため 100g単価は1g単価×100で作成） =====
   function makeGramSameWeight(){
     const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー"]);
-    const w = pick([200, 300, 400, 500]); // 割り切れ重視
+    const w = pick([200, 300, 400, 500]);
     const unit1A = randInt(2,6);
     let unit1B = randInt(2,6);
     while(unit1B===unit1A) unit1B = randInt(2,6);
 
-    // Aを安く
     const cheap1 = Math.min(unit1A, unit1B);
     const exp1   = Math.max(unit1A, unit1B);
 
@@ -675,20 +721,18 @@
         <div style="margin-top:8px;">同じ <span class="mono">${w}</span>g を買うと、安い方は高い方より <b>何円安い</b>？（差だけ）</div>
       `,
       hint:
-        `① まず1g単価にする：<span class="mono">100g単価 ÷ 100</span><br>`+
-        `② それぞれの値段：<span class="mono">(1g単価)×${w}</span><br>`+
+        `① まず1g単価：<span class="mono">100g単価 ÷ 100</span><br>`+
+        `② 値段：<span class="mono">(1g単価)×${w}</span><br>`+
         `③ 差：<span class="mono">高い方−安い方</span>`,
       explanation:
         `Aの1g単価は ${cheap100}÷100=${cheap1}円、Bは ${exp100}÷100=${exp1}円。`+
-        `Aの値段は ${cheap1}×${w}=${priceCheap}円、Bは ${exp1}×${w}=${priceExp}円。差は ${diff}円。`
+        `Aは ${cheap1}×${w}=${priceCheap}円、Bは ${exp1}×${w}=${priceExp}円。差は ${diff}円。`
     };
   }
 
-  // ===== 同じ値段→どれだけ多い（値段÷1g単価） =====
   function makeGramSameMoney_via1g(){
     const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー"]);
 
-    // 1g単価を整数に固定（2〜6円）
     const cheap1 = randInt(2,6);
     let exp1 = randInt(2,6);
     while(exp1===cheap1) exp1 = randInt(2,6);
@@ -698,13 +742,12 @@
     const cheap100 = unit1Cheap*100;
     const exp100   = unit1Exp*100;
 
-    // 値段は両方で割り切れるように LCM の倍数
     const base = lcm(unit1Cheap, unit1Exp);
-    const P = randInt(20,60) * base; // 円
+    const P = randInt(20,60) * base;
 
     const gCheap = P / unit1Cheap;
     const gExp   = P / unit1Exp;
-    const diff   = gCheap - gExp; // 安い方が多い
+    const diff   = gCheap - gExp;
 
     return {
       kind:"number",
@@ -729,26 +772,10 @@
     };
   }
 
-  // ===== Answer flow =====
-  function onChoose(choice){
-    if(!running || !current || current.kind!=="bundle1") return;
-    if(stage!=="choose") return;
-
-    chosen = choice;
-    stage = "diff";
-    stepTag.textContent = "② 差額を入力";
-    setHint(current.hintDiff);
-
-    choiceBtns.style.pointerEvents="none"; // 押し直し防止
-    setDiffUI();
-
-    clearJudge();
-  }
-
+  // ===== check =====
   function checkAnswer(){
     if(!running || !current || answered) return;
 
-    // bundle1 2-step: stage must be diff
     if(current.kind==="bundle1"){
       if(stage!=="diff") return;
 
@@ -786,7 +813,7 @@
       return;
     }
 
-    // number 1-step
+    // number
     const v = parseInt(ans.value,10);
     all++;
 
@@ -819,14 +846,13 @@
 
   function nextQuestion(){
     if(!running) return;
-    if(!answered) return; // 「答え合わせしてから次へ」
+    if(!answered) return;
     newQuestion();
   }
 
   // ===== events =====
   startBtn.addEventListener("click", startGame);
   resetBtn.addEventListener("click", resetToStart);
-
   nextBtn.addEventListener("click", nextQuestion);
   finishBtn.addEventListener("click", finish);
 
