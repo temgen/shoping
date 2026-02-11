@@ -132,9 +132,8 @@
       <div>
         <label>出題タイプ</label><br>
         <select id="typeSel">
-          <option value="mix" selected>ミックス（全部）</option>
-
-          <option value="bundle1">単品 vs まとめ買い①（安い方→差額）</option>
+          <!-- ★初期選択を bundle1 に -->
+          <option value="bundle1" selected>単品 vs まとめ買い①（安い方→差額）</option>
           <option value="bundle2">まとめ買い②（1個あたり何円？）</option>
 
           <option value="gMake1">グラム単価の求め方（1gあたり）</option>
@@ -142,6 +141,8 @@
 
           <option value="gSameWeight">グラム単価：同じ量→どれだけ安い？</option>
           <option value="gSameMoney">グラム単価：同じ値段→どれだけ多い？</option>
+
+          <option value="mix">ミックス（全部）</option>
         </select>
       </div>
     </div>
@@ -184,7 +185,6 @@
 
           <div id="question" class="q" style="margin-top:10px;">問題がここに表示されます。</div>
 
-          <!-- ★ bundle1 のときだけ使う「②いくら安い？」表示エリア -->
           <div id="subQuestionArea" class="subQuestion" style="display:none;">
             ② いくら安い？ <small>（差額を入力）</small>
           </div>
@@ -193,13 +193,11 @@
             <div>
               <label>あなたの答え</label><br>
 
-              <!-- ① 選択ボタン（bundle1のstage=choose で表示） -->
               <div id="choiceBtns" class="choiceBtns" style="display:none;">
                 <button type="button" id="btnSingle" class="singleBtn">単品の方が安い</button>
                 <button type="button" id="btnBundle" class="bundleBtn">まとめ買いの方が安い</button>
               </div>
 
-              <!-- ②/通常：数値入力 -->
               <div id="numberArea" class="ansWrap">
                 <input id="ans" inputmode="numeric" pattern="[0-9]*" placeholder="例：20" style="flex:1; min-width:180px;" />
                 <div id="ansUnit" class="unitBox">--</div>
@@ -291,19 +289,17 @@
 </div>
 
 <script>
+/* ★ここから下は前回と同じ（リストの初期選択だけ変更） */
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  // screens
   const startScreen = $("startScreen");
   const quizScreen  = $("quizScreen");
 
-  // start settings
   const timeSel = $("timeSel");
   const typeSel = $("typeSel");
   const startBtn = $("startBtn");
 
-  // quiz controls
   const resetBtn  = $("resetBtn");
   const nextBtn   = $("nextBtn");
   const finishBtn = $("finishBtn");
@@ -318,7 +314,7 @@
   const stepTag  = $("stepTag");
   const question  = $("question");
 
-  const subQuestionArea = $("subQuestionArea"); // ★②の見出し
+  const subQuestionArea = $("subQuestionArea");
   const choiceBtns = $("choiceBtns");
   const btnSingle = $("btnSingle");
   const btnBundle = $("btnBundle");
@@ -338,29 +334,23 @@
   const rAll  = $("rAll");
   const rRate = $("rRate");
 
-  // memo/calc
   const memo = $("memo");
   const memoClear = $("memoClear");
   const calcDisplay = $("calcDisplay");
   const toMemo = $("toMemo");
 
-  // timer/state
   let timer = null;
   let endAt = null;
   let running = false;
 
-  // settings
-  let selectedMode = "mix";
+  let selectedMode = "bundle1";
   let selectedSec  = 300;
 
-  // scoring
   let ok = 0;
   let all = 0;
 
-  // current question
-  // kind: "bundle1" (2-step), "number" (1-step numeric)
   let current = null;
-  let stage = "done"; // "choose","diff","answer","done"
+  let stage = "done";
   let chosen = null;
   let answered = false;
 
@@ -382,14 +372,9 @@
     explain.textContent="解説：--";
   }
 
-  function hideSubQ(){
-    subQuestionArea.style.display="none";
-  }
-  function showSubQ(){
-    subQuestionArea.style.display="";
-  }
+  function hideSubQ(){ subQuestionArea.style.display="none"; }
+  function showSubQ(){ subQuestionArea.style.display=""; }
 
-  // ★ bundle1 stage=choose：ボタンだけ表示、入力欄は隠す
   function setBundleChooseUI(){
     choiceBtns.style.display="flex";
     numberArea.style.display="none";
@@ -398,11 +383,10 @@
     inputNote.textContent="① 安い方をボタンで選んでください";
   }
 
-  // ★ bundle1 stage=diff：ボタンを消して、②見出しの下に入力欄を表示
   function setBundleDiffUI(){
-    choiceBtns.style.display="none";          // ←ボタン消す（要求）
-    numberArea.style.display="flex";          // 入力欄を表示
-    showSubQ();                               // 「②いくら安い？」を表示
+    choiceBtns.style.display="none";
+    numberArea.style.display="flex";
+    showSubQ();
     ansUnit.textContent="円";
     ans.value=""; ans.disabled=false;
     checkBtn.disabled=false;
@@ -410,7 +394,6 @@
     ans.focus();
   }
 
-  // 通常の数値問題：入力欄を通常位置で表示、②見出しは出さない
   function setNumberUI(unit){
     choiceBtns.style.display="none";
     numberArea.style.display="flex";
@@ -555,14 +538,12 @@
     setNumberUI(current.unit);
   }
 
-  // ===== bundle1 =====
   function makeBundle1(){
     const item = pick(["ジュース","おかし","ヨーグルト","プリン","ティッシュ","ペン","ノート","せっけん"]);
     const single = randInt(80,240);
     const n = randInt(2,6);
     const singleTotal = single*n;
 
-    // 25% 単品が安い
     const singleWins = (Math.random()<0.25);
     let bundleTotal;
     if(singleWins){
@@ -611,12 +592,10 @@
     stepTag.textContent = "② 差額を入力";
     setHint(current.hintDiff);
 
-    // ★ここでボタンを消して、②入力欄を「②の下」に出す
     setBundleDiffUI();
     clearJudge();
   }
 
-  // ===== bundle2 (per item) =====
   function makeBundle2_perItem(){
     const item = pick(["ジュース","おかし","ヨーグルト","プリン","ティッシュ","ペン","ノート","せっけん"]);
     const n = randInt(2,8);
@@ -640,7 +619,6 @@
     };
   }
 
-  // ===== grams =====
   function makeGramMake1(){
     const food = pick(["ぶた肉","とり肉","ひき肉","ハム","チーズ","さかな","ウインナー","ベーコン"]);
     const w = pick([100,120,150,200,250,300,400,500]);
@@ -772,7 +750,6 @@
     };
   }
 
-  // ===== check =====
   function checkAnswer(){
     if(!running || !current || answered) return;
 
@@ -813,7 +790,6 @@
       return;
     }
 
-    // number
     const v = parseInt(ans.value,10);
     all++;
 
@@ -850,7 +826,6 @@
     newQuestion();
   }
 
-  // ===== events =====
   startBtn.addEventListener("click", startGame);
   resetBtn.addEventListener("click", resetToStart);
   nextBtn.addEventListener("click", nextQuestion);
@@ -864,7 +839,7 @@
 
   memoClear.addEventListener("click", () => { memo.value=""; memo.focus(); });
 
-  // ===== calculator =====
+  // calculator
   let expr = "0";
   let lastWasEq = false;
 
@@ -957,7 +932,6 @@
     memo.focus();
   });
 
-  // init
   show();
   resetToStart();
 })();
